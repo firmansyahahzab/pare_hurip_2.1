@@ -93,6 +93,7 @@ Route lama KSA data/impor tetap `/admin/ksa-data` dan `/admin/ksa-import`. Dashb
 
 ## 6. Pengisian dan Excel
 
+- Periode input manual, edit, dan impor maksimal bulan berjalan menurut WIB. Contoh: pada 29 November 2026, November 2026 diperbolehkan; Desember 2026 dan tahun 2027 ditolak. Data disimpan per bulan, bukan per hari. Batas dihitung otomatis dari tanggal saat permintaan diproses. File impor yang berisi periode mendatang ditolak dengan nomor baris untuk diperbaiki, termasuk saat mengirim langsung ke API penyimpanan.
 - Satu data untuk satu kecamatan pada satu bulan. Periode disimpan sebagai tanggal pertama bulan, misalnya `2026-10-01`, dan ditampilkan sebagai Oktober 2026.
 - Luas dalam hektare, 0–9.999.999.999,99, maksimum dua desimal. Nol adalah data valid; tidak ada data ditampilkan terpisah.
 - Keterangan opsional, maksimum 500 karakter.
@@ -100,15 +101,15 @@ Route lama KSA data/impor tetap `/admin/ksa-data` dan `/admin/ksa-import`. Dashb
 - Edit kode kecamatan memperbarui relasi data melalui cascade. Hapus kecamatan yang masih digunakan akan ditolak.
 - Admin yang masih menjadi penginput data KSA/luas tanam tidak dapat dihapus. Riwayat aktivitas tetap disimpan saat akun tanpa keterkaitan data dihapus.
 
-Unduh template dari halaman Data Luas Lahan Tanam. Isi sheet **Data Luas Tanam**, gunakan sheet **Referensi Kecamatan** dan **Petunjuk** sebagai bantuan.
+Unduh template dari halaman Data Luas Lahan Tanam. Isi sheet **Data Luas Tanam** dengan Kode Kecamatan, Tahun, Bulan, Luas Tanam (ha), Nama Pelapor, dan Keterangan. Nama kecamatan diisi otomatis dari kode pada preview dan penyimpanan. Gunakan sheet **Referensi Kecamatan** dan **Petunjuk** sebagai bantuan; kolom nama pada sheet referensi hanya sebagai panduan pemilihan kode.
 
 | Kolom Excel | Aturan |
 |---|---|
 | Kode Kecamatan | Teks, sama persis dengan referensi. Pertahankan nol di depan. |
-| Kecamatan | Nama sesuai kode; perbedaan kapital dan spasi tepi diabaikan. |
-| Tahun | 1900–9999 |
+| Tahun | Mulai 1900 sampai tahun berjalan; bulan pada tahun berjalan tidak boleh melewati bulan saat ini (WIB). |
 | Bulan | 1–12 atau nama lengkap bulan Indonesia |
 | Luas Tanam (ha) | Contoh: `25,5`, `25.5`, atau `1.234,56`. `1.234` tidak dianggap 1234. |
+| Nama Pelapor | Opsional, maksimum 100 karakter; dapat berbeda dari akun admin penginput. |
 | Keterangan | Opsional, maksimum 500 karakter |
 
 Dukungan: `.xlsx` dan `.xls`, maksimum **10 MB / 5.000 baris per file**. Pecah file yang melebihi batas.
@@ -118,6 +119,8 @@ Alur: pilih file → preview → Lanjut ke Simpan → Selesai. Preview tidak men
 File Excel dan template tidak disimpan di database. Tabel luas tanam tidak memiliki `sumber_input` atau `nama_file`. Log menyimpan ringkasan hasil impor dan referensi baris untuk audit, tanpa menyimpan file Excel.
 
 Export Data mengikuti filter **yang sudah diterapkan** dan pencarian aktif, mencakup semua hasil, bukan hanya halaman tabel. Batas 100.000 baris per ekspor; jika lebih, aplikasi meminta filter dipersempit, bukan memotong hasil diam-diam. Ekspor memakai snapshot database yang sama sepanjang pengambilan data.
+
+Tampilan luas tanam dan hasil ekspor menggunakan titik desimal tanpa pemisah ribuan, misalnya 2.5 atau 1234.56. Input 2,5 maupun 2.5 tetap diterima. Kolom luas pada ekspor XLSX disimpan sebagai teks bertitik agar tampil konsisten; jika akan dihitung dengan rumus Excel, konversikan kolom teks tersebut ke angka menggunakan titik sebagai pemisah desimal. Nilai di database tetap numerik. File ekspor dapat diimpor kembali tanpa mengubah nilainya.
 
 ## 7. Membaca dashboard
 
@@ -153,3 +156,37 @@ Modul luas tanam tidak memerlukan perubahan model ML. Paket `ml-pare-hurip-main(
 Lihat `docs/HASIL_PENGUJIAN.md` untuk perintah, hasil, dan batas verifikasi. Pengujian database menggunakan PostgreSQL lokal melalui PGlite dengan skema Auth minimal khusus tes. Ini bukan koneksi ke akun Supabase Anda. Tidak ada migrasi yang dijalankan pada database produksi, tidak ada akun nyata yang dibuat, dan tidak ada perubahan pada backend ML.
 
 Referensi teknis: [Supabase user management](https://supabase.com/docs/guides/auth/managing-user-data), [Admin updateUserById](https://supabase.com/docs/reference/javascript/auth-admin-updateuserbyid).
+
+## 11. Pembaruan template kode kecamatan dan nama pelapor
+
+Jalankan **supabase/migrations/003_nama_pelapor.sql** di SQL Editor Supabase setelah migrasi 001 dan 002. Skrip menambahkan kolom nullable **nama_pelapor** dan RPC penyimpanan manual; dapat dijalankan ulang tanpa menghapus data lama. Source aplikasi tidak menjalankan migrasi otomatis. Sebelum migrasi, simpan manual menampilkan pesan agar migrasi dijalankan, sehingga nama pelapor tidak hilang diam-diam.
+
+Form tambah/edit meminta Nama Pelapor (1–100 karakter) yang boleh berbeda dari admin. Identitas admin tetap tersimpan terpisah pada **created_by**. Nama pelapor tampil di tabel admin dan ekspor admin; tidak ditambahkan ke halaman publik. Data lama/impor boleh kosong dan ditampilkan sebagai tanda —. Saat data tersebut diedit melalui form manual, isi nama pelapor sebelum menyimpan.
+
+Unduh ulang template. Sheet input tidak memiliki kolom Kecamatan; kolom Nama Pelapor tersedia dan ikut disimpan saat impor. Nama kecamatan selalu ditentukan berdasarkan Kode Kecamatan dari referensi database, termasuk saat penyimpanan ulang setelah preview. File lama yang masih memiliki kolom Kecamatan tetap dapat dibaca; nilai nama dari file tidak menjadi acuan. Kode tidak terdaftar ditandai invalid dan dilewati oleh database. Nol di awal kode harus dipertahankan sebagai teks.
+
+## 12. Pembatalan dan pemulihan migrasi 003
+
+Skrip ini disiapkan untuk antisipasi, bukan dijalankan otomatis. Skrip berada di folder supabase, di luar migrations.
+
+- Pembatalan: jalankan seluruh isi **supabase/rollback_003_nama_pelapor.sql** melalui SQL Editor Supabase dengan akun pemilik proyek. Nama pelapor dicadangkan ke tabel privat **parehurip_backup.migration_003_nama_pelapor**, lalu fungsi ph_lahan_save_reporter dan ph_lahan_import_reporter (migrasi 004), constraint ph_nama_pelapor_valid, dan kolom nama_pelapor dihapus. Baris luas tanam, akun penginput, referensi, dan log tetap dipertahankan. Skrip menggunakan transaksi dan dapat diulang.
+- Setelah pembatalan, aplikasi versi sekarang akan menolak simpan manual/impor karena RPC nama pelapor telah dihapus. Kembalikan kode form/API ke versi sebelum fitur Nama Pelapor, atau aktifkan kembali migrasi 003. Skrip ini hanya membatalkan perubahan database, tidak mengubah source aplikasi. Template tetap dapat diunduh, tetapi penyimpanan impor versi sekarang membutuhkan migrasi 003 dan 004.
+- Mengaktifkan kembali: jalankan **supabase/migrations/003_nama_pelapor.sql**, lalu **supabase/migrations/004_import_nama_pelapor.sql**, kemudian **supabase/restore_003_nama_pelapor.sql**. Pemulihan hanya mengisi nama pada baris yang masih ada dan kolomnya NULL; tidak menimpa nama baru atau menghidupkan kembali baris yang dihapus.
+- Cadangan tidak dibuka untuk pengguna anonim/admin aplikasi dan tetap disimpan setelah pemulihan. Rollback berikutnya memperbarui cadangan nama yang terisi; nilai NULL tidak menghapus cadangan sebelumnya.
+- Skrip sengaja tidak memakai CASCADE. Jika Anda menambahkan dependensi lain pada kolom/fungsi ini, rollback dapat ditolak; transaksi tidak diterapkan sebagian. Jika SQL Editor menyisakan transaksi gagal, jalankan ROLLBACK; sebelum mencoba lagi.
+
+Migrasi/rollback/pemulihan diuji menggunakan PostgreSQL lokal melalui PGlite, bukan dijalankan pada proyek Supabase Anda.
+
+## 13. Nama Pelapor pada template dan impor Excel
+
+Jalankan **supabase/migrations/004_import_nama_pelapor.sql** setelah migrasi 003. Jika 003 sudah terpasang, cukup jalankan 004; jangan menjalankan schema awal atau rollback untuk pembaruan ini. Migrasi 004 menambahkan RPC impor yang menyimpan nama pelapor dalam transaksi yang sama dengan data dan log, tanpa mengubah data lama.
+
+Unduh ulang template untuk memperoleh kolom Nama Pelapor sebelum Keterangan. Nilai ditampilkan pada preview, tabel admin, dan ekspor. Nama bersifat opsional saat impor, maksimal 100 karakter; spasi tepi dibuang. Baris dengan nama terlalu panjang ditandai invalid/dilewati. File lama tanpa kolom ini tetap diterima dengan nilai NULL. Data duplikat tidak menimpa nama pelapor yang sudah tersimpan. Nama kecamatan tetap diambil otomatis dari kode. Akun admin penginput tetap dicatat terpisah.
+
+Skrip rollback_003 terbaru juga menghapus RPC impor dari migrasi 004 sebelum menghapus kolom nama pelapor; cadangannya mencakup nama dari input manual maupun Excel. Gunakan skrip rollback versi terbaru bila diperlukan.
+
+## 14. Rekap publik memakai kondisi bulan terbaru
+
+Pada halaman publik, pilihan Semua Bulan menampilkan tren bulanan sepanjang tahun, tetapi ringkasan, perbandingan kecamatan, tabel, insight, dan CSV memakai bulan terakhir yang memiliki data pada tahun/kecamatan pilihan. Contoh: jika Januari 100 ha dan Desember 101 ha, rekap Desember adalah 101 ha, bukan 201 ha. Jika bulan dipilih langsung, rekap memakai bulan pilihan meski belum ada laporan.
+
+Kecamatan tanpa laporan pada bulan rekap tidak diberi nilai dari bulan sebelumnya. Total hanya mencakup laporan pada bulan yang sama; angka 0 tetap dianggap laporan. Label dan unduhan menyebut bulan rekap yang sebenarnya. API memakai RPC bulanan yang sudah ada; tidak ada migrasi baru atau perubahan data tersimpan untuk pembaruan ini.

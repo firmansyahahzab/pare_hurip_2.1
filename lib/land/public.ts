@@ -1,7 +1,7 @@
 import { formatArea, MONTHS, periodLabel } from "./domain";
 
 export type PublicLandFilters = { year: string; month: string; district: string };
-export type PublicLandData = {
+export type PublicLandSourceData = {
  filters: PublicLandFilters;
  options: { years: number[]; regions: { kode_wilayah: string; nama_kecamatan: string }[] };
  summary: { total: number | null; records: number; districts: number; months: number; start: string | null; end: string | null };
@@ -9,6 +9,26 @@ export type PublicLandData = {
  comparison: { kode_wilayah: string; nama_kecamatan: string; total: number | null; records: number }[];
  updatedAt: string | null;
 };
+
+export type PublicLandData = PublicLandSourceData & { snapshotMonth: number | null };
+
+/** Riwayat bulanan untuk tren; ringkasan dan rekap hanya dari satu bulan. */
+export async function loadPublicLandDashboard(
+ filters: PublicLandFilters,
+ fetchDashboard: (filters: PublicLandFilters) => Promise<PublicLandSourceData>
+): Promise<PublicLandData> {
+ const history = await fetchDashboard(filters);
+ const latest = Math.max(0, ...history.trend.filter(row => row.records > 0).map(row => row.month));
+ const snapshotMonth = history.filters.month ? Number(history.filters.month) : latest || null;
+ if (history.filters.month || snapshotMonth === null) return { ...history, snapshotMonth };
+ // Gunakan tahun/kecamatan yang sudah diselesaikan pada respons pertama.
+ // Jangan mencampur bulan terbaru yang berbeda antar-kecamatan.
+ const snapshot = await fetchDashboard({ ...history.filters, month: String(snapshotMonth) });
+ return { ...snapshot, filters: history.filters, options: history.options, trend: history.trend, snapshotMonth };
+}
+export function snapshotPeriod(data: PublicLandData) {
+ return data.snapshotMonth === null ? "Belum ada data pada " + data.filters.year : MONTHS[data.snapshotMonth - 1] + " " + data.filters.year;
+}
 
 export const defaultPublicFilters = (): PublicLandFilters => ({ year: "", month: "", district: "" });
 export function selectedPeriod(filters: PublicLandFilters) {
@@ -24,7 +44,7 @@ export function areaPercentage(area: number | null, total: number | null) {
 export function landInsight(data: PublicLandData) {
  const rows = data.comparison.filter((r): r is typeof r & { total: number } => r.total !== null);
  if (!rows.length) return "Belum ada data luas tanam pada pilihan ini. Silakan pilih tahun, bulan, atau kecamatan lain.";
- const period = selectedPeriod(data.filters);
+ const period = snapshotPeriod(data);
  if (rows.length === 1) return `Pada periode ${period}, luas tanam tercatat di ${rows[0].nama_kecamatan} sebesar ${formatArea(rows[0].total)} ha.`;
  const high = Math.max(...rows.map(r => r.total));
  const low = Math.min(...rows.map(r => r.total));
@@ -38,12 +58,11 @@ function csvCell(value: string | number) {
 }
 export function publicLandCsv(data: PublicLandData) {
  const rows: (string | number)[][] = [
-  ["No", "Kecamatan", "Tahun", "Bulan", "Luas Tanam (ha)", "Persentase (%)"],
+  ["No", "Kecamatan", "Tahun", "Bulan", "Luas Tanam (ha)"],
   ...data.comparison.map((r, i) => [
    i + 1, r.nama_kecamatan, data.filters.year,
-   data.filters.month ? MONTHS[Number(data.filters.month) - 1] : "Semua bulan",
+   data.snapshotMonth === null ? "Belum ada data" : MONTHS[data.snapshotMonth - 1],
    r.total === null ? "Belum ada data" : formatArea(r.total),
-   areaPercentage(r.total, data.summary.total) === null ? "Tidak tersedia" : formatArea(areaPercentage(r.total, data.summary.total)),
   ]),
  ];
  return "\uFEFF" + rows.map(row => row.map(csvCell).join(";")).join("\r\n");

@@ -48,9 +48,9 @@ export function FiltersBar({ value, options, onApply, dashboard = false }: { val
  const reset = useCallback(() => { const f = { year: dashboard ? currentYear() : "", month: "", district: "", search: value.search }; setDraft(f); onApply(f); }, [dashboard, onApply, value.search]);
  const years = [...new Set([Number(currentYear()), ...options.years, ...(value.year ? [Number(value.year)] : [])])].sort((a, b) => b - a);
  return <form className={`ph-filters ${dashboard ? "ph-filter-panel" : ""}`} onSubmit={e => { e.preventDefault(); onApply({ ...draft, search: value.search }); }}>
- {dashboard && <div className="ph-filter-heading"><Filter size={24} /><div><h3>Filter Data</h3><p>Tahun memengaruhi kedua grafik. Bulan memengaruhi grafik per kecamatan.</p></div></div>}
+ {dashboard && <div className="ph-filter-heading"><Filter size={24} /><div><h3>Filter Data</h3><p>Tahun memengaruhi kedua grafik. Rekap terbaru menggunakan bulan terakhir yang memiliki data sesuai filter.</p></div></div>}
  <div className="ph-filter-fields"><label>Tahun<select value={draft.year} onChange={e => update("year", e.target.value)}>{!dashboard && <option value="">Semua Tahun</option>}{years.map(y => <option key={y} value={y}>{y}</option>)}</select></label>
- <label>Bulan<select value={draft.month} onChange={e => update("month", e.target.value)}><option value="">Semua Bulan</option>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
+ <label>Bulan<select value={draft.month} onChange={e => update("month", e.target.value)}><option value="">{dashboard ? "Data final rekapan terbaru" : "Semua Bulan"}</option>{MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></label>
  <label>Kecamatan<select value={draft.district} onChange={e => update("district", e.target.value)}><option value="">Semua Kecamatan</option>{options.regions.map(k => <option key={k.id} value={k.kode_wilayah}>{k.nama_kecamatan}</option>)}</select></label>
  <button className="ph-btn ph-primary" type="submit"><Filter size={16} /> Terapkan Filter</button><button className="ph-btn" type="button" onClick={reset}><RotateCcw size={16} /> Reset</button></div></form>;
 }

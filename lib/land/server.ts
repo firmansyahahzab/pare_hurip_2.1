@@ -19,6 +19,8 @@ export function databaseError(error: { code?: string; message: string }): never 
 export async function rpc<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
  const client = await createClient();
  const { data, error } = await client.rpc(name, args);
+ if (error && name === "ph_lahan_save_reporter" && ["PGRST202", "42883", "42703"].includes(error.code)) throw new RequestError("Fitur nama pelapor belum aktif. Jalankan migrasi 003_nama_pelapor.sql di Supabase terlebih dahulu.", 503);
+ if (error && name === "ph_lahan_import_reporter" && ["PGRST202", "42883", "42703"].includes(error.code)) throw new RequestError("Impor nama pelapor belum aktif. Jalankan migrasi 003_nama_pelapor.sql lalu 004_import_nama_pelapor.sql di Supabase terlebih dahulu.", 503);
  if (error) databaseError(error);
  return data as T;
 }

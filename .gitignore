@@ -15,6 +15,7 @@ AGENTS.MD
 .opencode
 
 # testing
+/tests/
 /coverage
 /.browser-qa/
 /.npm-cache/

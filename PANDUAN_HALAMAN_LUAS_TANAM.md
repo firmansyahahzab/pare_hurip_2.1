@@ -17,8 +17,11 @@ Untuk database baru, ikuti panduan awal proyek terlebih dahulu, kemudian jalanka
 
 - Sumber yang sama dengan admin: tabel `kecamatan` dan `luas_lahan_tanam`. Tidak ada data contoh dalam halaman produksi.
 - Tahun awal/reset mengikuti tahun terbaru yang memiliki data. Bila database kosong, menggunakan tahun berjalan di Asia/Jakarta.
-- Filter diterapkan ke total hektare, jumlah kecamatan, periode data, kedua grafik, tabel, insight, dan unduhan CSV.
-- Total hektare adalah penjumlahan luas tanam bulanan, bukan luas fisik lahan unik. Lahan yang ditanam kembali dapat tercatat pada bulan yang berbeda.
+- Saat Semua Bulan dipilih, grafik tren menampilkan nilai tiap bulan selama tahun terpilih. Ringkasan, grafik perbandingan, tabel, insight, dan CSV memakai satu bulan terbaru yang memiliki data dalam pilihan tahun/kecamatan tersebut. Jika Desember memiliki data, rekap menggunakan Desember.
+- Jika bulan dipilih secara eksplisit, seluruh hasil memakai bulan itu. Bulan kosong tidak diganti dengan bulan lain.
+- Total hektare adalah jumlah luas antar-kecamatan pada bulan yang sama, bukan akumulasi antarbulan. Kecamatan yang belum melapor pada bulan rekap ditampilkan sebagai Belum ada data, tanpa membawa nilai bulan sebelumnya. Nilai 0 ha tetap laporan valid.
+- Judul rekap dan isi/nama berkas CSV menyebut bulan aktual. Jumlah kecamatan dengan data membantu menunjukkan kelengkapan total sementara.
+- Angka luas ditampilkan dengan titik desimal tanpa pemisah ribuan (contoh 2.5 atau 1234.56), termasuk isi unduhan CSV.
 - Data kosong dibedakan dari nilai 0 ha. Persentase tidak tersedia bila total nol atau tidak ada data.
 - Tabel menampilkan 5 kecamatan per halaman. Unduhan CSV mencakup seluruh kecamatan yang sesuai filter, termasuk yang belum memiliki data, dan dapat dibuka dengan Excel.
 - Tanggal pembaruan adalah aktivitas terbaru modul luas tanam secara keseluruhan; waktu ditampilkan dalam WIB.
@@ -29,6 +32,8 @@ Untuk database baru, ikuti panduan awal proyek terlebih dahulu, kemudian jalanka
 
 `GET /api/public/land?year=2024&month=1&district=kode-wilayah` dapat dibaca tanpa login.
 Parameter bersifat opsional. Endpoint menggunakan RPC `ph_public_lahan_dashboard` dengan anon key yang sudah digunakan proyek.
+API menambahkan snapshotMonth untuk bulan rekap. Saat Semua Bulan dipilih dan tersedia data, API membaca tren tahunan lalu meminta RPC untuk bulan terbaru; hasil tahunan tidak dipakai sebagai total rekap. Perbaikan ini tidak membutuhkan migrasi database baru.
+
 RPC hanya mengembalikan agregat dan referensi wilayah. Identitas admin, email, catatan internal, dan rincian aktivitas tidak dikirim ke publik.
 Hak baca tabel privat serta hak tambah/edit/hapus admin tetap seperti sebelumnya; tidak perlu memberikan service-role key ke browser.
 
